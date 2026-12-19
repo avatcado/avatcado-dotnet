@@ -6,7 +6,13 @@
 
 Validate VAT, GST and EORI numbers, look up VAT rates, submit batches and verify signed callbacks from .NET. All HTTP operations are asynchronous and accept cancellation tokens.
 
-**Release status** · The first NuGet package is in preparation. Evaluate the source or a verified local candidate using [the contributor guide](CONTRIBUTING.md). Once the package is published, add it with `dotnet add package Avatcado`.
+## Install
+
+From the directory containing your project file, run the following command. For a local build, see [the contributor guide](CONTRIBUTING.md).
+
+```sh
+dotnet add package Avatcado
+```
 
 The library targets `net10.0` and is tested from both .NET 10 and .NET 11 applications. Its runtime package dependency is `Microsoft.Extensions.DependencyInjection.Abstractions`. XML documentation ships with the assembly.
 

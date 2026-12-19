@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0
+
 - Added 14 asynchronous operations for VAT, GST, EORI, rates, batches and webhooks.
 - Added separate typed registration and failure results, rate metadata and raw response access.
 - Added local syntax checks, signed callback verification, dependency injection and offline testing.
