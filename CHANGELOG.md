@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Keep the HTTP error status and retry delay when reading the response body fails or times out.
+- Reject ambiguous retry signals in HTTP 429 replies with invalid Unicode or mismatched body lengths.
+
 ## 0.1.0
 
 - Added 14 asynchronous operations for VAT, GST, EORI, rates, batches and webhooks.

@@ -18,7 +18,7 @@ static void CheckTests(string path, string framework)
     var operations = cases.Where(test => (string?)test.Attribute("method") == "ExpectedRequestAndTypedResponse").ToArray();
     Require((string?)assembly?.Attribute("target-framework") == ".NETCoreApp,Version=v" + framework
         && (string?)assembly?.Attribute("passed") == cases.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
-        && cases.Length >= 214 && cases.All(test => (string?)test.Attribute("result") == "Pass")
+        && cases.Length >= 235 && cases.All(test => (string?)test.Attribute("result") == "Pass")
         && operations.Length == 53 && operations.Select(test => (string?)test.Attribute("name"))
             .Where(name => !string.IsNullOrEmpty(name)).Distinct(StringComparer.Ordinal).Count() == 53
         && cases.Count(test => (string?)test.Attribute("method") == "AllCallbacksAndMutations") == 1
