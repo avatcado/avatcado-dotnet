@@ -10,3 +10,5 @@
 - Added bounded retries, cancellation and clean .NET 10 and 11 consumer checks.
 - Added normalized VAT and EORI outputs for comparing returned identities.
 - Derived the delivery cursor from the last ID and rejected incomplete batches, contradictory job states and ambiguous retry signals.
+- Keep the HTTP error status and retry delay when reading the response body fails or times out.
+- Reject ambiguous retry signals in HTTP 429 replies with invalid Unicode or mismatched body lengths.

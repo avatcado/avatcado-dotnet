@@ -9,6 +9,13 @@ public sealed partial class AvatcadoClient
     private const int BodyLimit = 8 * 1024 * 1024;
     private static readonly ActivitySource Tracing = new("Avatcado");
 
+    // WaitAsync can time out while the body stream ignores cancellation.
+    // Share only the safe header fallback for this attempt with the waiting caller.
+    private sealed class ResponseState
+    {
+        internal volatile AvatcadoException? Error;
+    }
+
     internal async Task<ApiResponse<TData, TMeta>> SendAsync<TData, TMeta>(
         HttpMethod method, string path, byte[]? body, string? requestId, CancellationToken cancellationToken,
         int? submittedCount = null)
@@ -29,21 +36,25 @@ public sealed partial class AvatcadoClient
             {
                 operation.Token.ThrowIfCancellationRequested();
                 activity?.SetTag("http.request.resend_count", attempt);
+                var state = new ResponseState();
                 try
                 {
                     using var timeout = CancellationTokenSource.CreateLinkedTokenSource(operation.Token);
                     timeout.CancelAfter(_options.Timeout);
-                    var call = AttemptAsync<TData, TMeta>(method, path, body, requestId, timeout.Token, submittedCount);
+                    var call = AttemptAsync<TData, TMeta>(method, path, body, requestId, timeout.Token, submittedCount, state);
                     var result = await call.WaitAsync(timeout.Token).ConfigureAwait(false);
                     activity?.SetTag("http.response.status_code", (int)result.StatusCode);
                     return result;
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
-                    operation.Token.ThrowIfCancellationRequested();
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (operation.IsCancellationRequested)
+                        throw state.Error ?? new AvatcadoTimeoutException(requestId);
                     var failure = ex switch
                     {
                         AvatcadoException api => api,
+                        _ when state.Error is { } known => known,
                         OperationCanceledException or TimeoutException => new AvatcadoTimeoutException(requestId),
                         _ => (AvatcadoException)new AvatcadoNetworkException(requestId)
                     };
@@ -86,7 +97,8 @@ public sealed partial class AvatcadoClient
     }
 
     private async Task<ApiResponse<TData, TMeta>> AttemptAsync<TData, TMeta>(
-        HttpMethod method, string path, byte[]? body, string? requestId, CancellationToken token, int? submittedCount)
+        HttpMethod method, string path, byte[]? body, string? requestId, CancellationToken token,
+        int? submittedCount, ResponseState state)
     {
         var destination = new Uri(_baseUrl, path);
         using var request = new HttpRequestMessage(method, destination);
@@ -109,6 +121,9 @@ public sealed partial class AvatcadoClient
             response.Content.Headers.ContentLength > BodyLimit)
             throw new AvatcadoProtocolException(returnedId, response.StatusCode, limits);
 
+        if (!response.IsSuccessStatusCode)
+            state.Error = AvatcadoException.Create(new("api_error", returnedId, response.StatusCode, limits));
+
         await using var stream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
         using var buffer = new MemoryStream();
         var chunk = new byte[16384];
@@ -121,6 +136,8 @@ public sealed partial class AvatcadoClient
             buffer.Write(chunk, 0, count);
         }
         token.ThrowIfCancellationRequested();
+        if (response.Content.Headers.ContentLength is long length && buffer.Length != length)
+            throw new AvatcadoProtocolException(returnedId, response.StatusCode, limits);
         var payload = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
         if (!response.IsSuccessStatusCode)
             throw Wire.Error(payload, response.StatusCode, limits, returnedId);

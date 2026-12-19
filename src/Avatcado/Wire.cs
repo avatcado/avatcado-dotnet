@@ -94,6 +94,15 @@ internal static class Wire
         var clearRefusal = false;
         try
         {
+            // JsonElement decodes strings lazily. Even ignored fields must be valid
+            // Unicode before a 429 can authorize another write.
+            if (status == HttpStatusCode.TooManyRequests)
+            {
+                var reader = new Utf8JsonReader(bytes);
+                while (reader.Read())
+                    if (reader.TokenType is JsonTokenType.PropertyName or JsonTokenType.String)
+                        _ = reader.GetString();
+            }
             var root = Parse(bytes);
             if (root.ValueKind == JsonValueKind.Object)
             {
@@ -107,7 +116,7 @@ internal static class Wire
                 }
             }
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
             // Gateways can send HTML or an empty body. The HTTP status is still useful.
         }
